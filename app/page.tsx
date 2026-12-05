@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import FleetBoard, { Asset, LoadSummary } from '@/components/FleetBoard';
-import ActionTabs, { Defect, User } from '@/components/ActionTabs';
+import ActionTabs, { Defect, User, PrestartRecord } from '@/components/ActionTabs';
 
 interface SiteMessage {
   message_id: number;
@@ -20,6 +20,7 @@ export default function SitePulseDashboard() {
   const [users, setUsers] = useState<User[]>([]);
   const [messages, setMessages] = useState<SiteMessage[]>([]);
   const [todaysLoads, setTodaysLoads] = useState<LoadSummary[]>([]);
+  const [prestarts, setPrestarts] = useState<PrestartRecord[]>([]);
 
   const [activeUserId, setActiveUserId] = useState<number>(5);
   const [banner, setBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -35,6 +36,7 @@ export default function SitePulseDashboard() {
       if (data.users) setUsers(data.users);
       if (data.messages) setMessages(data.messages);
       if (data.todaysLoads) setTodaysLoads(data.todaysLoads);
+      if (data.prestarts) setPrestarts(data.prestarts);
     } catch (err) {
       console.error('Failed to load fleet data', err);
     }
@@ -124,6 +126,7 @@ export default function SitePulseDashboard() {
             poweredPlant={poweredPlant}
             trailers={trailers}
             openDefects={openDefects}
+            prestarts={prestarts}
             activeUser={activeUser}
             activeUserId={activeUserId}
             onRefresh={fetchSiteData}

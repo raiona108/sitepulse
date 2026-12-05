@@ -5,13 +5,15 @@ import { Asset } from './FleetBoard';
 import PrestartForm from './PrestartForm';
 import LockoutList, { Defect, User } from './LockoutList';
 import LoadForm from './LoadForm';
+import PrestartHistory, { PrestartRecord } from './PrestartHistory';
 
-export type { Defect, User };
+export type { Defect, User, PrestartRecord };
 
 interface ActionTabsProps {
   poweredPlant: Asset[];
   trailers: Asset[];
   openDefects: Defect[];
+  prestarts: PrestartRecord[];
   activeUser?: User;
   activeUserId: number;
   onRefresh: () => void;
@@ -22,16 +24,17 @@ export default function ActionTabs({
   poweredPlant,
   trailers,
   openDefects,
+  prestarts,
   activeUser,
   activeUserId,
   onRefresh,
   onBanner,
 }: ActionTabsProps) {
-  const [activeTab, setActiveTab] = useState<'PRESTART' | 'WORKSHOP' | 'LOADS'>('PRESTART');
+  const [activeTab, setActiveTab] = useState<'PRESTART' | 'WORKSHOP' | 'LOADS' | 'HISTORY'>('PRESTART');
 
   return (
     <section className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-      <div className="grid grid-cols-3 border-b border-slate-800 text-xs font-bold">
+      <div className="grid grid-cols-4 border-b border-slate-800 text-[11px] font-bold">
         <button
           onClick={() => setActiveTab('PRESTART')}
           className={`py-3 text-center ${
@@ -54,7 +57,15 @@ export default function ActionTabs({
             activeTab === 'LOADS' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:bg-slate-800'
           }`}
         >
-          3. LOAD LOGS
+          3. LOADS
+        </button>
+        <button
+          onClick={() => setActiveTab('HISTORY')}
+          className={`py-3 text-center ${
+            activeTab === 'HISTORY' ? 'bg-sky-600 text-white' : 'text-slate-400 hover:bg-slate-800'
+          }`}
+        >
+          4. HISTORY ({prestarts.length})
         </button>
       </div>
 
@@ -88,6 +99,8 @@ export default function ActionTabs({
             onBanner={onBanner}
           />
         )}
+
+        {activeTab === 'HISTORY' && <PrestartHistory prestarts={prestarts} />}
       </div>
     </section>
   );

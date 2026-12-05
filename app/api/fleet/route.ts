@@ -1,21 +1,18 @@
-import { NextResponse } from "next/server";
-import { pool } from "@/lib/db";
+import { NextResponse } from 'next/server';
+import { pool } from '@/lib/db';
 
 export async function GET() {
-    try {
-        // Run all read queries concurrently for fast dashboard loading
-        const [assetsRes, defectsRes, usersRes, messagesRes, loadsRes] =
-            await Promise.all([
-                pool.query(`
+  try {
+    const [assetsRes, defectsRes, usersRes, messagesRes, loadsRes, prestartsRes] = await Promise.all([
+      pool.query(`
         SELECT 
-            plant_id, asset_name, asset_class, category, rated_capacity_tonnes,
-            current_smu_hours, next_service_smu, status,
-            (next_service_smu - current_smu_hours) AS hours_to_service
+          plant_id, asset_name, asset_class, category, rated_capacity_tonnes,
+          current_smu_hours, next_service_smu, status,
+          (next_service_smu - current_smu_hours) AS hours_to_service
         FROM assets
         ORDER BY asset_class ASC, plant_id ASC
-
       `),
-                pool.query(`
+      pool.query(`
         SELECT 
           d.defect_id, d.plant_id, d.severity, d.component, d.description, d.created_at,
           u.full_name AS reported_by_name
@@ -24,13 +21,13 @@ export async function GET() {
         WHERE d.is_resolved = FALSE
         ORDER BY d.severity DESC, d.created_at DESC
       `),
-                pool.query(`
+      pool.query(`
         SELECT user_id, full_name, role, employee_code
         FROM users
         WHERE is_active = TRUE AND role != 'ADMIN'
         ORDER BY role, full_name
       `),
-                pool.query(`
+      pool.query(`
         SELECT 
           m.message_id, m.plant_id, m.priority, m.body, m.created_at,
           u.full_name AS sender_name, u.role AS sender_role
@@ -39,7 +36,7 @@ export async function GET() {
         ORDER BY m.created_at DESC
         LIMIT 15
       `),
-                pool.query(`
+      pool.query(`
         SELECT 
           plant_id,
           COUNT(load_id)::int AS loads_today,
@@ -48,18 +45,29 @@ export async function GET() {
         WHERE logged_at >= CURRENT_DATE
         GROUP BY plant_id
       `),
-            ]);
+      pool.query(`
+        SELECT 
+          p.prestart_id, p.plant_id, p.trailer_id, p.start_smu, 
+          p.checklist_data, p.passed_overall, p.submitted_at,
+          u.full_name AS operator_name
+        FROM prestarts p
+        JOIN users u ON p.operator_id = u.user_id
+        ORDER BY p.submitted_at DESC
+        LIMIT 20
+      `),
+    ]);
 
-        return NextResponse.json({
-            assets: assetsRes.rows,
-            openDefects: defectsRes.rows,
-            users: usersRes.rows,
-            messages: messagesRes.rows,
-            todaysLoads: loadsRes.rows,
-        });
-    } catch (error: any) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
-    }
+    return NextResponse.json({
+      assets: assetsRes.rows,
+      openDefects: defectsRes.rows,
+      users: usersRes.rows,
+      messages: messagesRes.rows,
+      todaysLoads: loadsRes.rows,
+      prestarts: prestartsRes.rows,
+    });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
 }
 
 // We use Promise.all here
