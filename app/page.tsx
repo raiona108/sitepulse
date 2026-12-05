@@ -1,67 +1,187 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import React, { useEffect, useState } from 'react';
+import FleetBoard, { Asset, LoadSummary } from '@/components/FleetBoard';
+import ActionTabs, { Defect, User } from '@/components/ActionTabs';
+
+interface SiteMessage {
+  message_id: number;
+  plant_id: string | null;
+  priority: 'NORMAL' | 'URGENT' | 'LOCKOUT_ALERT';
+  body: string;
+  sender_name: string;
+  sender_role: string;
+  created_at: string;
+}
+
+export default function SitePulseDashboard() {
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [openDefects, setOpenDefects] = useState<Defect[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [messages, setMessages] = useState<SiteMessage[]>([]);
+  const [todaysLoads, setTodaysLoads] = useState<LoadSummary[]>([]);
+
+  const [activeUserId, setActiveUserId] = useState<number>(5);
+  const [banner, setBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [newMessage, setNewMessage] = useState('');
+  const [msgPriority, setMsgPriority] = useState<'NORMAL' | 'URGENT'>('NORMAL');
+
+  const fetchSiteData = async () => {
+    try {
+      const res = await fetch('/api/fleet');
+      const data = await res.json();
+      if (data.assets) setAssets(data.assets);
+      if (data.openDefects) setOpenDefects(data.openDefects);
+      if (data.users) setUsers(data.users);
+      if (data.messages) setMessages(data.messages);
+      if (data.todaysLoads) setTodaysLoads(data.todaysLoads);
+    } catch (err) {
+      console.error('Failed to load fleet data', err);
+    }
+  };
+
+  useEffect(() => {
+    fetchSiteData();
+  }, []);
+
+  const poweredPlant = assets.filter((a) => a.asset_class === 'POWERED_PLANT');
+  const trailers = assets.filter((a) => a.asset_class === 'TRAILER');
+  const activeUser = users.find((u) => u.user_id === activeUserId);
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMessage.trim()) return;
+
+    const res = await fetch('/api/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        senderId: activeUserId,
+        priority: msgPriority,
+        body: newMessage,
+      }),
+    });
+
+    if (res.ok) {
+      setNewMessage('');
+      fetchSiteData();
+    }
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans">
+      <header className="bg-slate-900 border-b border-slate-800 px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-3">
+            <span className="bg-amber-500 text-slate-950 font-black px-2.5 py-1 rounded text-sm tracking-wider">
+              SITEPULSE
+            </span>
+            <h1 className="text-xl font-bold tracking-tight">
+              Heavy Plant Pre-Start, Lockout & Haulage Telemetry
+            </h1>
+          </div>
+          <p className="text-xs text-slate-400 mt-1">
+            Peel / South-West Operations • Live PostgreSQL ACID State Machine & RBAC
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        <div className="flex items-center gap-3 bg-slate-800 p-2 rounded-lg border border-slate-700">
+          <label className="text-xs text-slate-400 uppercase font-semibold">Active User:</label>
+          <select
+            value={activeUserId}
+            onChange={(e) => setActiveUserId(Number(e.target.value))}
+            className="bg-slate-900 text-sm text-amber-400 font-semibold px-3 py-1.5 rounded border border-slate-600 focus:outline-none"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            {users.map((u) => (
+              <option key={u.user_id} value={u.user_id}>
+                {u.full_name} ({u.role})
+              </option>
+            ))}
+          </select>
+        </div>
+      </header>
+
+      {banner && (
+        <div
+          className={`px-6 py-3 text-sm font-semibold flex justify-between items-center ${
+            banner.type === 'error'
+              ? 'bg-red-900/90 text-red-100 border-b border-red-700'
+              : 'bg-emerald-900/90 text-emerald-100 border-b border-emerald-700'
+          }`}
+        >
+          <span>{banner.text}</span>
+          <button onClick={() => setBanner(null)} className="text-xs underline ml-4">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <main className="max-w-7xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <FleetBoard poweredPlant={poweredPlant} trailers={trailers} todaysLoads={todaysLoads} />
+
+        <div className="lg:col-span-5 space-y-6">
+          <ActionTabs
+            poweredPlant={poweredPlant}
+            trailers={trailers}
+            openDefects={openDefects}
+            activeUser={activeUser}
+            activeUserId={activeUserId}
+            onRefresh={fetchSiteData}
+            onBanner={setBanner}
+          />
+
+          <section className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-300 mb-3">
+              Site Comms & Lockout Alerts
+            </h2>
+
+            <div className="space-y-2.5 max-h-60 overflow-y-auto mb-3 pr-1">
+              {messages.map((m) => (
+                <div
+                  key={m.message_id}
+                  className={`p-2.5 rounded text-xs border ${
+                    m.priority === 'LOCKOUT_ALERT'
+                      ? 'bg-red-950/40 border-red-800 text-red-100'
+                      : m.priority === 'URGENT'
+                      ? 'bg-amber-950/40 border-amber-800 text-amber-100'
+                      : 'bg-slate-800/80 border-slate-700 text-slate-200'
+                  }`}
+                >
+                  <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+                    <span className="font-semibold text-slate-300">
+                      {m.sender_name} ({m.sender_role})
+                    </span>
+                    <span>{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                  </div>
+                  <p>{m.body}</p>
+                </div>
+              ))}
+            </div>
+
+            <form onSubmit={handleSendMessage} className="flex gap-2">
+              <select
+                value={msgPriority}
+                onChange={(e) => setMsgPriority(e.target.value as 'NORMAL' | 'URGENT')}
+                className="bg-slate-800 border border-slate-700 rounded px-2 text-xs"
+              >
+                <option value="NORMAL">Normal</option>
+                <option value="URGENT">Urgent</option>
+              </select>
+              <input
+                type="text"
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                placeholder="Send message to pit & workshop..."
+                className="flex-1 bg-slate-800 border border-slate-700 rounded px-3 py-1.5 text-xs"
+              />
+              <button
+                type="submit"
+                className="bg-sky-600 hover:bg-sky-500 text-white font-bold px-3 py-1.5 rounded text-xs"
+              >
+                Send
+              </button>
+            </form>
+          </section>
         </div>
       </main>
     </div>
